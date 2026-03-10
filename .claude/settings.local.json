@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx create-vite@latest . --template react-ts 2>&1 | tail -5)",
+      "Bash(npm init:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx vite:*)",
+      "WebFetch(domain:api.census.gov)",
+      "WebFetch(domain:www.census.gov)",
+      "WebFetch(domain:www2.census.gov)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/Place/Northeast%20Region/ne2023a.txt\" | head -3)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/Place/Northeast%20Region/ne2023a.txt\" | grep -i \"lewisboro\" 2>/dev/null; echo \"---\"; curl -s \"https://www2.census.gov/econ/bps/Place/Northeast%20Region/ne2023a.txt\" | grep \"^[^,]*,36,\" | head -5)",
+      "Bash(for year:*)",
+      "Bash(curl -s \"https://api.stlouisfed.org/fred/series/observations?series_id=BPPRIV036119&api_key=DEMO_KEY&file_type=json&observation_start=1990-01-01\" | head -500)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/County/co2023a.txt\" | head -2; echo \"---\"; curl -s \"https://www2.census.gov/econ/bps/County/co2023a.txt\" | grep \"^[^,]*,36,\" | grep \",119,\" | head -3)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/County/co1990a.txt\" | head -2; echo \"---\"; curl -s \"https://www2.census.gov/econ/bps/County/co1990a.txt\" | grep \"^[^,]*,36,119\" | head -2)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/County/co1990a.txt\" | grep \"36\" | grep \"119\" | head -3)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/County/co1990a.txt\" | grep \"36  , 119\" | head -3; echo \"---\"; curl -s \"https://www2.census.gov/econ/bps/County/co1990a.txt\" | grep -i \"westchester\" | head -3)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/Place/Northeast%20Region/ne1990a.txt\" | head -2; echo \"===\"; curl -s \"https://www2.census.gov/econ/bps/Place/Northeast%20Region/ne2005a.txt\" | head -2)",
+      "Bash(curl -s \"https://www2.census.gov/econ/bps/Place/Northeast%20Region/ne2023a.txt\" | grep -i \"lewisboro\" | head -3)",
+      "Bash(ls /Users/adammerber/Projects/Project_1/server* 2>/dev/null; ls /Users/adammerber/Projects/Project_1/server/ 2>/dev/null)",
+      "Bash(timeout 3 node /Users/adammerber/Projects/Project_1/server.js 2>&1 || true)",
+      "Bash(node server.js)",
+      "Bash(node -e \"const express = require\\('express'\\); console.log\\('Express version:', require\\('express/package.json'\\).version\\); const app = express\\(\\); const server = app.listen\\(3002, \\(\\) => { console.log\\('listening'\\); console.log\\('server type:', typeof server\\); console.log\\('server is:', server.constructor.name\\); }\\)\")",
+      "Bash(npm run:*)",
+      "Bash(lsof -ti :3001 | xargs kill 2>/dev/null; lsof -ti :5175 | xargs kill 2>/dev/null; lsof -ti :5176 | xargs kill 2>/dev/null)",
+      "Bash(curl http://localhost:3001/api/bps/2023 -v 2>&1)",
+      "Bash(npm ls:*)",
+      "Bash(lsof -ti :3001 | xargs kill 2>/dev/null; lsof -ti :5175 | xargs kill 2>/dev/null)",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}
