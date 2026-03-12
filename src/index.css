@@ -37,30 +37,120 @@ body {
   font-weight: 600;
 }
 
-.filter-group {
+
+.header-right {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
-.filter-btn {
-  padding: 6px 14px;
-  border: 1px solid rgba(255,255,255,0.3);
+.search-note {
+  font-size: 12px;
+  color: #94a3b8;
+  white-space: nowrap;
+  animation: fadeIn 0.2s ease;
+}
+
+.search-box {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.search-input {
+  width: 220px;
+  padding: 6px 12px;
+  border: 1px solid #475569;
   border-radius: 6px;
-  background: transparent;
-  color: rgba(255,255,255,0.8);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.filter-btn:hover {
-  background: rgba(255,255,255,0.1);
-}
-
-.filter-btn.active {
-  background: #3b82f6;
-  border-color: #3b82f6;
+  background: #334155;
   color: white;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.search-input::placeholder {
+  color: #94a3b8;
+}
+
+.search-input:focus {
+  border-color: #3b82f6;
+}
+
+.search-spinner {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border: 2px solid #475569;
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+.search-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  background: white;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 9999;
+}
+
+.search-option {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.search-option-place {
+  display: block;
+}
+
+.search-option-parent {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.search-option:hover,
+.search-option.active {
+  background: #eff6ff;
+}
+
+.search-option:hover .search-option-place,
+.search-option.active .search-option-place {
+  color: #1e40af;
+}
+
+.search-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  padding: 8px 12px;
+  background: #fef2f2;
+  color: #dc2626;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  font-size: 12px;
+  z-index: 9999;
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .main-content {
@@ -156,12 +246,68 @@ body {
   min-height: 0;
 }
 
+.chart-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 8px 16px;
+}
+
+.chart-header h3 {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 0;
+  font-weight: 500;
+}
+
+
 .chart-tooltip {
   background: white;
   padding: 8px 12px;
   border-radius: 6px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   font-size: 13px;
+}
+
+.chart-legend {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 16px 0;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+  font-size: 12px;
+  color: #1e293b;
+  transition: all 0.15s;
+}
+
+.legend-item:hover {
+  background: #f8fafc;
+}
+
+.legend-item.hidden-series {
+  opacity: 0.4;
+}
+
+.legend-item.hidden-series .legend-label {
+  text-decoration: line-through;
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
 }
 
 .year-slider {
@@ -225,6 +371,61 @@ body {
   color: white;
   min-width: 40px;
   text-align: center;
+}
+
+.choropleth-legend {
+  position: absolute;
+  bottom: 24px;
+  left: 12px;
+  z-index: 1000;
+  background: white;
+  padding: 8px 12px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  font-size: 11px;
+  color: #1e293b;
+}
+
+.choropleth-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.choropleth-scale {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.choropleth-gradient {
+  width: 80px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #e5f5e0, #1a7a2e);
+}
+
+.choropleth-label {
+  font-size: 10px;
+  color: #64748b;
+  min-width: 20px;
+}
+
+.choropleth-no-data {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #64748b;
+}
+
+.choropleth-no-data-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #d1d5db;
+  opacity: 0.5;
 }
 
 .loading {

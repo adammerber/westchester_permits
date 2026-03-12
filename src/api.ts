@@ -1,4 +1,5 @@
-import { PermitRecord, WestchesterRecord } from './types';
+import { PermitRecord, WestchesterRecord, TownPermitData, PopulationData, HomeValueData } from './types';
+import { TOWN_NAMES } from './towns';
 
 const API_BASE = 'http://localhost:3001';
 
@@ -31,36 +32,45 @@ interface PermitCounts {
   multiFamily: number;
 }
 
-export async function fetchLewisboroPermits(): Promise<PermitRecord[]> {
+type TownYearResponse = Record<string, PermitCounts>;
+
+function getYearRange(): number[] {
   const startYear = 1990;
   const endYear = new Date().getFullYear() - 1;
-  const years = Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
+  return Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
+}
 
-  const yearData = await fetchAllYears<PermitCounts>(years, async (year) => {
-    const response = await fetch(`${API_BASE}/api/bps/${year}`);
+export async function fetchAllTownPermits(): Promise<TownPermitData> {
+  const years = getYearRange();
+
+  const yearData = await fetchAllYears<TownYearResponse>(years, async (year) => {
+    const response = await fetch(`${API_BASE}/api/bps-towns/${year}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   });
 
-  return years.map(year => {
-    const data = yearData.get(year);
-    if (data) {
-      return {
-        year,
-        total: data.total,
-        singleFamily: data.singleFamily,
-        multiFamily: data.multiFamily,
-        suppressed: false,
-      };
-    }
-    return { year, total: null, singleFamily: null, multiFamily: null, suppressed: true };
-  });
+  const result: TownPermitData = {};
+  for (const townName of TOWN_NAMES) {
+    result[townName] = years.map(year => {
+      const townMap = yearData.get(year);
+      const data = townMap?.[townName];
+      if (data) {
+        return {
+          year,
+          total: data.total,
+          singleFamily: data.singleFamily,
+          multiFamily: data.multiFamily,
+          suppressed: false,
+        };
+      }
+      return { year, total: null, singleFamily: null, multiFamily: null, suppressed: true };
+    });
+  }
+  return result;
 }
 
 export async function fetchWestchesterPermits(): Promise<WestchesterRecord[]> {
-  const startYear = 1990;
-  const endYear = new Date().getFullYear() - 1;
-  const years = Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i);
+  const years = getYearRange();
 
   const yearData = await fetchAllYears<PermitCounts>(years, async (year) => {
     const response = await fetch(`${API_BASE}/api/bps-county/${year}`);
@@ -96,9 +106,46 @@ function getFallbackWestchesterData(): WestchesterRecord[] {
   return data.map(([year, total]) => ({ year, total }));
 }
 
-export async function fetchLewisboroBoundary(): Promise<GeoJSON.FeatureCollection | null> {
+export async function fetchPopulation(): Promise<PopulationData> {
   try {
-    const response = await fetch(`${API_BASE}/api/boundary/lewisboro`);
+    const response = await fetch(`${API_BASE}/api/population`);
+    if (response.ok) {
+      return response.json();
+    }
+  } catch (err) {
+    console.error('Population fetch failed:', err);
+  }
+  return {};
+}
+
+export async function fetchHomeValues(): Promise<HomeValueData> {
+  try {
+    const response = await fetch(`${API_BASE}/api/home-values`);
+    if (response.ok) {
+      return response.json();
+    }
+  } catch (err) {
+    console.error('Home value fetch failed:', err);
+  }
+  return {};
+}
+
+export async function lookupZipCode(zip: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/zip-to-town/${zip}`);
+    if (response.ok) {
+      const data = await response.json();
+      return data.town ?? null;
+    }
+  } catch (err) {
+    console.error('Zip lookup failed:', err);
+  }
+  return null;
+}
+
+export async function fetchTownBoundaries(): Promise<GeoJSON.FeatureCollection | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/boundary/westchester-towns`);
     if (response.ok) {
       const data = await response.json();
       if (data.features && data.features.length > 0) {
@@ -106,34 +153,7 @@ export async function fetchLewisboroBoundary(): Promise<GeoJSON.FeatureCollectio
       }
     }
   } catch (err) {
-    console.error('TIGER/Line fetch failed:', err);
+    console.error('Town boundaries fetch failed:', err);
   }
-
-  return {
-    type: 'FeatureCollection',
-    features: [{
-      type: 'Feature',
-      properties: { NAME: 'Lewisboro', STATE: '36', COUNTY: '119' },
-      geometry: {
-        type: 'Polygon',
-        coordinates: [[
-          [-73.6650, 41.3100],
-          [-73.6100, 41.3100],
-          [-73.5500, 41.3050],
-          [-73.5100, 41.2900],
-          [-73.4800, 41.2700],
-          [-73.4700, 41.2500],
-          [-73.4750, 41.2250],
-          [-73.4900, 41.2100],
-          [-73.5200, 41.2000],
-          [-73.5600, 41.2050],
-          [-73.6000, 41.2150],
-          [-73.6350, 41.2300],
-          [-73.6550, 41.2500],
-          [-73.6700, 41.2750],
-          [-73.6650, 41.3100],
-        ]]
-      }
-    }]
-  };
+  return null;
 }
