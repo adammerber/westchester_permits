@@ -77,7 +77,10 @@
       "Bash(sleep 3 && curl -s http://localhost:3001/api/zip-to-town/10583 && echo && curl -s http://localhost:3001/api/zip-to-town/10701 && echo && curl -s http://localhost:3001/api/zip-to-town/10590 && echo && curl -s http://localhost:3001/api/zip-to-town/99999)",
       "WebFetch(domain:api.zippopotam.us)",
       "Bash(node -e \"\nconst { lookupPlace } = require\\('./src/westchester-lookup.ts'\\);\n\" 2>&1 | head -5)",
-      "Bash(npx tsx:*)"
+      "Bash(npx tsx:*)",
+      "WebSearch",
+      "Bash(lsof -ti:3001 | xargs kill -9)",
+      "Bash(lsof -ti:5173,5174,5175,5176,5177,5178 | xargs kill -9 2>/dev/null; true)"
     ]
   }
 }
