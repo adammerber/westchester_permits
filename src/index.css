@@ -244,6 +244,13 @@ body {
   flex: 1;
   padding: 16px 8px 8px 0;
   min-height: 0;
+  outline: none;
+  user-select: none;
+}
+
+.chart-container div:focus,
+.chart-container svg:focus {
+  outline: none;
 }
 
 .chart-header {

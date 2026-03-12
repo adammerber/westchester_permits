@@ -3,13 +3,13 @@ import {
   ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, ReferenceArea,
 } from 'recharts';
-import { PermitRecord, WestchesterRecord } from './types';
+import { PermitRecord, WestchesterRecord, PopulationEntry } from './types';
 
 interface Props {
   townData: PermitRecord[];
   townName: string;
   westchesterData: WestchesterRecord[];
-  populationByYear: Record<number, number>;
+  populationByYear: Record<number, PopulationEntry>;
   homeValueByYear: Record<number, number>;
   selectedYear: number | null;
   onYearClick: (year: number) => void;
@@ -51,11 +51,13 @@ const Chart: React.FC<Props> = ({
 
   const chartData = townData.map(d => {
     const westTotal = westMap.get(d.year) ?? null;
-    const pop = populationByYear[d.year];
+    const entry = populationByYear[d.year];
     const totalPermits = d.total ?? 0;
-    let perCapita: number | null = null;
-    if (pop && pop > 0 && d.total !== null) {
-      perCapita = Math.round((totalPermits / pop) * 10000) / 10;
+    let perCapitaVal: number | null = null;
+    let isInterpolated = false;
+    if (entry && entry.pop > 0 && d.total !== null) {
+      perCapitaVal = Math.round((totalPermits / entry.pop) * 10000) / 10;
+      isInterpolated = entry.interpolated;
     }
 
     const homeValue = homeValueByYear[d.year] ?? null;
@@ -65,7 +67,8 @@ const Chart: React.FC<Props> = ({
       singleFamily: d.singleFamily ?? 0,
       multiFamily: d.multiFamily ?? 0,
       westchester: westTotal !== null ? Math.round(westTotal) : null,
-      perCapita,
+      perCapita: perCapitaVal,
+      perCapitaInterpolated: isInterpolated,
       homeValue,
       suppressed: d.suppressed,
     };
@@ -126,7 +129,7 @@ const Chart: React.FC<Props> = ({
         )}
         {visible.perCapita && item.perCapita !== null && (
           <div style={{ fontSize: 12, color: '#10b981' }}>
-            Per 1k residents: {item.perCapita}
+            Per 1k residents: {item.perCapita}{item.perCapitaInterpolated ? ' (est.)' : ''}
           </div>
         )}
         {visible.homeValue && item.homeValue !== null && (
@@ -252,7 +255,14 @@ const Chart: React.FC<Props> = ({
               yAxisId="perCapita"
               stroke="#10b981"
               strokeWidth={2}
-              dot={{ r: 2, fill: '#10b981' }}
+              dot={(props: any) => {
+                const { cx, cy, payload } = props;
+                if (cx == null || cy == null) return <circle key={`pc-${payload?.year}`} r={0} />;
+                if (payload?.perCapitaInterpolated) {
+                  return <circle key={`pc-${payload.year}`} cx={cx} cy={cy} r={2.5} fill="#fff" stroke="#10b981" strokeWidth={1.5} />;
+                }
+                return <circle key={`pc-${payload?.year}`} cx={cx} cy={cy} r={2} fill="#10b981" />;
+              }}
               connectNulls
             />
           )}

@@ -51,7 +51,8 @@ function computePerCapita(
 
   for (const name of TOWN_NAMES) {
     const record = townData[name]?.find(d => d.year === year);
-    const pop = populationData[name]?.[year];
+    const entry = populationData[name]?.[year];
+    const pop = entry?.pop;
     if (record && !record.suppressed && record.total !== null && pop && pop > 0) {
       values[name] = Math.round((record.total / pop) * 10000) / 10;
     }

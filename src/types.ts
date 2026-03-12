@@ -15,8 +15,9 @@ export type PermitFilter = 'total' | 'singleFamily' | 'multiFamily';
 
 export type TownPermitData = Record<string, PermitRecord[]>;
 
-// town name → { year → population }
-export type PopulationData = Record<string, Record<number, number>>;
+// town name → { year → { pop, interpolated } }
+export interface PopulationEntry { pop: number; interpolated: boolean; }
+export type PopulationData = Record<string, Record<number, PopulationEntry>>;
 
 // town name → { year → median home value in dollars }
 export type HomeValueData = Record<string, Record<number, number>>;

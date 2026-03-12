@@ -176,32 +176,35 @@ function resolvePepName(pepName) {
 }
 
 app.get('/api/population', async (_req, res) => {
-  // result shape: { townName: { year: population } }
+  // result shape: { townName: { year: { pop, interpolated } } }
   const results = {};
+
+  function setEntry(townName, year, pop, interpolated) {
+    if (!results[townName]) results[townName] = {};
+    // PEP data wins over other sources — don't overwrite
+    if (results[townName][year]) return;
+    results[townName][year] = { pop, interpolated };
+  }
 
   try {
     // Vintage 2000: intercensal estimates 2000-2009
-    // DATE_ 2=7/1/2000 .. 11=7/1/2009 (1=base, 12=2010 census)
     const url2000 = 'https://api.census.gov/data/2000/pep/int_population' +
       '?get=POP,GEONAME,DATE_&for=county%20subdivision:*&in=state:36%20county:119';
     const resp2000 = await fetch(url2000);
     if (resp2000.ok) {
       const rows = await resp2000.json();
-      // rows[0] is header
       for (let i = 1; i < rows.length; i++) {
         const [pop, geoname, dateCode] = rows[i];
         const dc = parseInt(dateCode);
-        if (dc < 2 || dc > 11) continue; // skip base and census rows
-        const year = 1998 + dc; // DATE_ 2 → 2000, 11 → 2009
+        if (dc < 2 || dc > 11) continue;
+        const year = 1998 + dc;
         const townName = resolvePepName(geoname);
         if (!townName) continue;
-        if (!results[townName]) results[townName] = {};
-        results[townName][year] = parseInt(pop);
+        setEntry(townName, year, parseInt(pop), false);
       }
     }
 
     // Vintage 2019: estimates 2010-2019
-    // DATE_CODE 3=7/1/2010 .. 12=7/1/2019 (1=census, 2=base)
     const url2019 = 'https://api.census.gov/data/2019/pep/population' +
       '?get=POP,NAME,DATE_CODE&for=county%20subdivision:*&in=state:36%20county:119';
     const resp2019 = await fetch(url2019);
@@ -210,14 +213,84 @@ app.get('/api/population', async (_req, res) => {
       for (let i = 1; i < rows.length; i++) {
         const [pop, name, dateCode] = rows[i];
         const dc = parseInt(dateCode);
-        if (dc < 3 || dc > 12) continue; // skip census and base rows
-        const year = 2007 + dc; // DATE_CODE 3 → 2010, 12 → 2019
+        if (dc < 3 || dc > 12) continue;
+        const year = 2007 + dc;
         const townName = resolvePepName(name);
         if (!townName) continue;
-        if (!results[townName]) results[townName] = {};
-        results[townName][year] = parseInt(pop);
+        setEntry(townName, year, parseInt(pop), false);
       }
     }
+
+    // Decennial anchors for interpolation
+    const decennialSources = [
+      { url: 'https://api.census.gov/data/1990/dec/sf1?get=P0010001,NAME&for=county+subdivision:*&in=state:36+county:119', year: 1990 },
+      { url: 'https://api.census.gov/data/2000/dec/sf1?get=P001001,NAME&for=county+subdivision:*&in=state:36+county:119', year: 2000 },
+      { url: 'https://api.census.gov/data/2010/dec/sf1?get=P001001,NAME&for=county+subdivision:*&in=state:36+county:119', year: 2010 },
+      { url: 'https://api.census.gov/data/2020/dec/pl?get=P1_001N,NAME&for=county+subdivision:*&in=state:36+county:119', year: 2020 },
+    ];
+
+    const decennialData = {}; // { townName: { year: pop } }
+    await Promise.all(decennialSources.map(async ({ url, year }) => {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) return;
+        const rows = await resp.json();
+        for (let i = 1; i < rows.length; i++) {
+          const [popVal, name] = rows[i];
+          const parsed = parseInt(popVal);
+          if (isNaN(parsed)) continue;
+          const townName = resolvePepName(name);
+          if (!townName) continue;
+          if (!decennialData[townName]) decennialData[townName] = {};
+          decennialData[townName][year] = parsed;
+        }
+      } catch (e) {
+        console.warn(`Decennial ${year} fetch failed:`, e.message);
+      }
+    }));
+
+    // Store 1990 decennial as actual data
+    for (const [townName, years] of Object.entries(decennialData)) {
+      if (years[1990]) {
+        setEntry(townName, 1990, years[1990], false);
+      }
+    }
+
+    // Interpolate 1991-1999 between 1990 and 2000 decennial
+    for (const [townName, years] of Object.entries(decennialData)) {
+      const pop1990 = years[1990];
+      const pop2000 = years[2000];
+      if (pop1990 && pop2000) {
+        for (let y = 1991; y <= 1999; y++) {
+          const t = (y - 1990) / 10;
+          const interpolated = Math.round(pop1990 + (pop2000 - pop1990) * t);
+          setEntry(townName, y, interpolated, true);
+        }
+      }
+    }
+
+    // ACS 5-year B01003 for 2020-current (fills post-PEP gap)
+    const currentYear = new Date().getFullYear();
+    const acsFetches = [];
+    for (let year = 2020; year <= currentYear - 1; year++) {
+      acsFetches.push(
+        fetch(`https://api.census.gov/data/${year}/acs/acs5?get=B01003_001E,NAME&for=county+subdivision:*&in=state:36+county:119`)
+          .then(async (resp) => {
+            if (!resp.ok) return;
+            const rows = await resp.json();
+            for (let i = 1; i < rows.length; i++) {
+              const [popVal, name] = rows[i];
+              const parsed = parseInt(popVal);
+              if (isNaN(parsed)) continue;
+              const townName = resolvePepName(name);
+              if (!townName) continue;
+              setEntry(townName, year, parsed, false);
+            }
+          })
+          .catch(() => {})
+      );
+    }
+    await Promise.all(acsFetches);
 
     res.json(results);
   } catch (err) {
@@ -329,6 +402,55 @@ app.get('/api/home-values', async (_req, res) => {
         .catch(() => {}) // skip years that fail
     );
   }
+
+  // Decennial 2000 SF3: median home value (H085001)
+  // This API is often unreliable; fall back to hardcoded values if it fails
+  const SF3_2000_FALLBACK = {
+    'Bedford': 461300, 'Cortlandt': 206400, 'Eastchester': 307200,
+    'Greenburgh': 303800, 'Harrison': 437000, 'Lewisboro': 348300,
+    'Mamaroneck': 399500, 'Mount Kisco': 265000, 'Mount Pleasant': 282500,
+    'Mount Vernon': 183800, 'New Castle': 527300, 'New Rochelle': 237100,
+    'North Castle': 456800, 'North Salem': 304200, 'Ossining': 218500,
+    'Peekskill': 131400, 'Pelham': 325400, 'Pound Ridge': 437500,
+    'Rye': 487700, 'Scarsdale': 634500, 'Somers': 291300,
+    'White Plains': 243800, 'Yonkers': 185400, 'Yorktown': 234200,
+  };
+
+  fetches.push(
+    fetch('https://api.census.gov/data/2000/dec/sf3?get=H085001,NAME&for=county+subdivision:*&in=state:36+county:119')
+      .then(async (resp) => {
+        if (!resp.ok) {
+          console.warn(`SF3 2000 home value API returned ${resp.status}, using fallback`);
+          for (const [townName, val] of Object.entries(SF3_2000_FALLBACK)) {
+            if (!results[townName]) results[townName] = {};
+            if (!results[townName][2000]) results[townName][2000] = val;
+          }
+          return;
+        }
+        const rows = await resp.json();
+        let count = 0;
+        for (let i = 1; i < rows.length; i++) {
+          const [value, name] = rows[i];
+          const parsed = parseInt(value);
+          if (isNaN(parsed) || parsed < 0) continue;
+          const townName = resolvePepName(name);
+          if (!townName) continue;
+          if (!results[townName]) results[townName] = {};
+          if (!results[townName][2000]) {
+            results[townName][2000] = parsed;
+            count++;
+          }
+        }
+        console.log(`SF3 2000 home values: loaded ${count} towns from API`);
+      })
+      .catch((err) => {
+        console.warn(`SF3 2000 home value fetch failed: ${err.message}, using fallback`);
+        for (const [townName, val] of Object.entries(SF3_2000_FALLBACK)) {
+          if (!results[townName]) results[townName] = {};
+          if (!results[townName][2000]) results[townName][2000] = val;
+        }
+      })
+  );
 
   await Promise.all(fetches);
   res.json(results);
